@@ -17,16 +17,22 @@ android {
         versionName '3.0.0'
     }
 
+    signingConfigs {
+        bazaarRelease {
+            if (releaseKeyReady) {
+                storeFile file(releaseKeyPath)
+                storePassword System.getenv('BAZAAR_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('BAZAAR_KEY_ALIAS')
+                keyPassword System.getenv('BAZAAR_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
             if (releaseKeyReady) {
-                signingConfig signingConfigs.create('bazaarRelease') {
-                    storeFile file(releaseKeyPath)
-                    storePassword System.getenv('BAZAAR_KEYSTORE_PASSWORD')
-                    keyAlias System.getenv('BAZAAR_KEY_ALIAS')
-                    keyPassword System.getenv('BAZAAR_KEY_PASSWORD')
-                }
+                signingConfig signingConfigs.bazaarRelease
             }
         }
     }
