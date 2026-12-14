@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Akharin Otagh Android
 
 on:
   push:
@@ -14,21 +14,83 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug
-      - name: Upload APK
+
+      - name: Build test APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Check and prepare Bazaar signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets are not configured. Debug APK will still be built."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
+          chmod 600 app/release-key.jks
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed Bazaar release
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          BAZAAR_KEYSTORE_PATH: app/release-key.jks
+          BAZAAR_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          BAZAAR_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          BAZAAR_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon bundleRelease assembleRelease
+          mkdir -p release
+          cp app/build/outputs/bundle/release/app-release.aab release/akharin-otagh-release.aab
+          cp app/build/outputs/apk/release/app-release.apk release/akharin-otagh-release.apk
+
+          git clone --depth 1 --branch v0.1.14 https://github.com/cafebazaar/bundle-signer.git /tmp/bundle-signer
+          cd /tmp/bundle-signer
+          mvn -B -DskipTests package
+          SIGNER_JAR="$(find target -maxdepth 1 -type f -name 'bundlesigner-*.jar' ! -name '*sources*' | head -n 1)"
+          test -n "$SIGNER_JAR"
+          java -jar "$SIGNER_JAR" genbin -v             --bundle "$GITHUB_WORKSPACE/release/akharin-otagh-release.aab"             --bin "$GITHUB_WORKSPACE/release"             --v2-signing-enabled true             --v3-signing-enabled false             --ks "$GITHUB_WORKSPACE/app/release-key.jks"             --ks-key-alias "$KEY_ALIAS"             --ks-pass "pass:$KEYSTORE_PASSWORD"             --key-pass "pass:$KEY_PASSWORD"
+
+          mv release/akharin-otagh-release.bin release/akharin-otagh-release.bin 2>/dev/null || true
+          cd "$GITHUB_WORKSPACE"
+          jarsigner -verify release/akharin-otagh-release.aab
+          printf 'App: اتاق آخر\nPackage: ir.akharinotagh.game\nVersion: 3.0.0 (3)\nAAB and BIN are signed with the same keystore.\n' > release/RELEASE-INFO.txt
+          rm -f app/release-key.jks
+
+      - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: akharin-otagh-debug-apk
+          name: akharin-otagh-test-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload Cafe Bazaar release files
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: akharin-otagh-cafebazaar-release
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30
