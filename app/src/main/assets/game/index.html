@@ -102,7 +102,8 @@ const stick=$('stick'),nub=$('nub');function setJoy(e){const r=stick.getBounding
 stick.addEventListener('pointerdown',e=>{e.preventDefault();joy.active=true;stick.setPointerCapture(e.pointerId);setJoy(e)});stick.addEventListener('pointermove',e=>{if(joy.active)setJoy(e)});for(const ev of ['pointerup','pointercancel'])stick.addEventListener(ev,()=>{joy.active=false;joy.x=joy.y=0;nub.style.transform='translate(0,0)'});
 addEventListener('keydown',e=>{keys[e.key]=true;if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();if(e.key==='Shift')dash();if(e.key.toLowerCase()==='p'||e.key==='Escape'){if(paused)resume();else pause()}if(e.key.toLowerCase()==='q')changeWeapon()});addEventListener('keyup',e=>keys[e.key]=false);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused)pause()});
-window.gameBack=()=>{if(paused)goHome();else if(running)pause();else return true};\nwindow.gamePauseFromAndroid=()=>{if(running&&!paused)pause()};
+window.gameBack=()=>{if(paused)goHome();else if(running)pause();else return true};
+window.gamePauseFromAndroid=()=>{if(running&&!paused)pause()};
 $('bestMenu').textContent='بهترین امتیاز: '+best;
 })();
 </script></body></html>
