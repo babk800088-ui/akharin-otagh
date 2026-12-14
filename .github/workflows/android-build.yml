@@ -72,7 +72,9 @@ jobs:
           test -n "$SIGNER_JAR"
           java -jar "$SIGNER_JAR" genbin -v             --bundle "$GITHUB_WORKSPACE/release/akharin-otagh-release.aab"             --bin "$GITHUB_WORKSPACE/release"             --v2-signing-enabled true             --v3-signing-enabled false             --ks "$GITHUB_WORKSPACE/app/release-key.jks"             --ks-key-alias "$KEY_ALIAS"             --ks-pass "pass:$KEYSTORE_PASSWORD"             --key-pass "pass:$KEY_PASSWORD"
 
-          mv release/akharin-otagh-release.bin release/akharin-otagh-release.bin 2>/dev/null || true
+          BIN_FILE="$(find "$GITHUB_WORKSPACE/release" -maxdepth 1 -type f -name '*.bin' | head -n 1)"
+          test -n "$BIN_FILE"
+          if [[ "$BIN_FILE" != "$GITHUB_WORKSPACE/release/akharin-otagh-release.bin" ]]; then mv "$BIN_FILE" "$GITHUB_WORKSPACE/release/akharin-otagh-release.bin"; fi
           cd "$GITHUB_WORKSPACE"
           jarsigner -verify release/akharin-otagh-release.aab
           printf 'App: اتاق آخر\nPackage: ir.akharinotagh.game\nVersion: 3.0.0 (3)\nAAB and BIN are signed with the same keystore.\n' > release/RELEASE-INFO.txt
